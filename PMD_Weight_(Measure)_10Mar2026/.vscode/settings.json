@@ -1,0 +1,10 @@
+{
+    // Use the PlatformIO-generated c_cpp_properties.json as the IntelliSense source.
+    // This prevents the conflict between the C/C++ extension and PlatformIO IDE.
+    "C_Cpp.default.configurationProvider": "ms-vscode.cpptools",
+    "C_Cpp.intelliSenseEngine": "default",
+
+    // Suppress auto-detection prompts that clash with PlatformIO's config
+    "C_Cpp.autoAddFileAssociations": false,
+    "cmake.configureOnOpen": false
+}

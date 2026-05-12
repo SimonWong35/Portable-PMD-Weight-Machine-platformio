@@ -1,0 +1,7 @@
+------------------------------------        Project status ----------------------------------------------------------
+----------------------------------------------------------------------------------------------------------------------
+
+This version of the **ESPNow_Slave** project successfully operates a 1-Master to 4-Slaves ESP-NOW communication setup. 
+When the request button on the Master is pressed, it sends a sensor-data enquiry to all four Slaves.
+After receiving the sensor data from each Slave, the Master computes the total value and displays it.
+
