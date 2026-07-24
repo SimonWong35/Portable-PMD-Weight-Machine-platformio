@@ -5,7 +5,7 @@
 
 ESPNowBiDirectional* ESPNowBiDirectional::_instance = nullptr;
 
-ESPNowBiDirectional::ESPNowBiDirectional() 
+ESPNowBiDirectional::ESPNowBiDirectional()
 {
     _instance = this;
 }
@@ -25,24 +25,24 @@ void ESPNowBiDirectional::printMACWithLabel(const char* label, const uint8_t mac
 // -------------------------------------------------------
 // Initialization
 // -------------------------------------------------------
-bool ESPNowBiDirectional::begin() 
+bool ESPNowBiDirectional::begin()
 {
     // Set Wi-Fi to Station mode
     WiFi.mode(WIFI_STA);
-    
+
     // Set the specific channel before initializing ESP-NOW
     esp_err_t wifi_err = esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
-    if (wifi_err != ESP_OK) 
+    if (wifi_err != ESP_OK)
     {
         Logger::error("[ESPNOW] Failed to set channel: %d", wifi_err);
         return false;
     }
 
     uint8_t localMAC[6];
-    esp_read_mac(localMAC, ESP_MAC_WIFI_STA);
+    esp_wifi_get_mac(WIFI_IF_STA, localMAC);
     printMACWithLabel("[ESPNOW] Local MAC:", localMAC);
-      
-    if (esp_now_init() != ESP_OK) 
+
+    if (esp_now_init() != ESP_OK)
     {
         Logger::error("[ESPNOW] init failed");
         return false;
@@ -58,27 +58,27 @@ bool ESPNowBiDirectional::begin()
 // Peer Management
 // -------------------------------------------------------
 
-bool ESPNowBiDirectional::addPeer(const uint8_t mac[6]) 
+bool ESPNowBiDirectional::addPeer(const uint8_t mac[6])
 {
     esp_now_peer_info_t peerInfo;
     memset(&peerInfo, 0, sizeof(peerInfo));
     memcpy(peerInfo.peer_addr, mac, 6);
-    peerInfo.channel = ESPNOW_CHANNEL; 
+    peerInfo.channel = ESPNOW_CHANNEL;
     peerInfo.encrypt = false;
-    
+
     esp_err_t add_err = esp_now_add_peer(&peerInfo);
 
-    if (add_err == ESP_OK) 
+    if (add_err == ESP_OK)
     {
         printMACWithLabel("[ESPNOW] Peer added:", mac);
         return true;
-    } 
-    else if (add_err == ESP_ERR_ESPNOW_EXIST) 
+    }
+    else if (add_err == ESP_ERR_ESPNOW_EXIST)
     {
         printMACWithLabel("[ESPNOW] Peer already exists:", mac);
         return true;
-    } 
-    else 
+    }
+    else
     {
         Logger::error("[ESPNOW] Failed to add peer. Error: %d", add_err);
         return false;
@@ -89,14 +89,14 @@ bool ESPNowBiDirectional::addPeer(const uint8_t mac[6])
 // Send / Receive
 // -------------------------------------------------------
 
-bool ESPNowBiDirectional::sendPacket(const uint8_t mac[6], const espnow_packet_t& pkt) 
+bool ESPNowBiDirectional::sendPacket(const uint8_t mac[6], const espnow_packet_t& pkt)
 {
     printMACWithLabel("[ESPNOW][SEND] to:", mac);
 
-    for (int i = 0; i < ESPNOW_MAX_SEND_RETRY; ++i) 
+    for (int i = 0; i < ESPNOW_MAX_SEND_RETRY; ++i)
     {
         esp_err_t res = esp_now_send(mac, (const uint8_t*)&pkt, sizeof(pkt));
-        if (res == ESP_OK) 
+        if (res == ESP_OK)
         {
             Logger::debug("[ESPNOW] Send scheduled successfully.");
             return true;
@@ -115,7 +115,7 @@ bool ESPNowBiDirectional::sendPacket(const uint8_t mac[6], const espnow_packet_t
     return false;
 }
 
-void ESPNowBiDirectional::setReceiveCallback(ReceiveCallback cb) 
+void ESPNowBiDirectional::setReceiveCallback(ReceiveCallback cb)
 {
     receiveCb = cb;
 }
@@ -124,13 +124,22 @@ void ESPNowBiDirectional::setReceiveCallback(ReceiveCallback cb)
 // ISR Callbacks (Run in Wi-Fi Task Context)
 // -------------------------------------------------------
 
-void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int len) 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+// ESP-IDF v5.x: recv info struct carries source MAC
+void ESPNowBiDirectional::onRecv(const esp_now_recv_info_t* recv_info, const uint8_t* data, int len)
 {
     if (!_instance) return;
+    const uint8_t* mac = recv_info->src_addr;
+#else
+// ESP-IDF v4.x: MAC passed directly
+void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int len)
+{
+    if (!_instance) return;
+#endif
 
     printMACWithLabel("[ESPNOW][RX] from:", mac);
 
-    if (len != sizeof(espnow_packet_t)) 
+    if (len != sizeof(espnow_packet_t))
     {
         Logger::debug("[ESPNOW][RX] Invalid packet length");
         return;
@@ -139,7 +148,7 @@ void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int le
     espnow_packet_t pkt;
     memcpy(&pkt, data, sizeof(pkt));
 
-    if (_instance->receiveCb) 
+    if (_instance->receiveCb)
     {
         uint8_t mac6[6];
         memcpy(mac6, mac, 6);
@@ -147,17 +156,18 @@ void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int le
     }
 }
 
-void ESPNowBiDirectional::onSent(const uint8_t* mac_addr, esp_now_send_status_t status) 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+// ESP-IDF v5.x: tx_info struct carries destination MAC
+void ESPNowBiDirectional::onSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status)
 {
-    // Note: This callback runs in a critical/ISR context and should only log/signal events.
-    
-    // We only log success/fail here, the main logic doesn't depend on this callback for flow control
-    if (status == ESP_NOW_SEND_SUCCESS) 
-    {
-        // printMACWithLabel("[ESPNOW][TX] Status: SUCCESS to:", mac_addr);
-    } 
-    else 
-    {
-        printMACWithLabel("[ESPNOW][TX] Status: FAIL to:", mac_addr);
-    }
+    if (status != ESP_NOW_SEND_SUCCESS)
+        printMACWithLabel("[ESPNOW][TX] Status: FAIL to:", tx_info->des_addr);
 }
+#else
+// ESP-IDF v4.x: MAC passed directly
+void ESPNowBiDirectional::onSent(const uint8_t* mac_addr, esp_now_send_status_t status)
+{
+    if (status != ESP_NOW_SEND_SUCCESS)
+        printMACWithLabel("[ESPNOW][TX] Status: FAIL to:", mac_addr);
+}
+#endif

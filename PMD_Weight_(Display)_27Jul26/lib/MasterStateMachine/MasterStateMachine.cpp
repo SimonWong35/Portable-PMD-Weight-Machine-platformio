@@ -12,7 +12,8 @@ QueueHandle_t lvglButtonQueue = nullptr;
 // Slave MAC addresses (MUST be defined here)
 const uint8_t MasterStateMachine::slaveMACs[NUM_SLAVES][6] = 
 {
-    {0xFC,0xE8,0xC0,0xE0,0xD2,0x5C},
+    //{0xFC,0xE8,0xC0,0xE0,0xD2,0x5C},
+    {0xFC,0xE8,0xC0,0xE2,0x0B,0x10},
     {0xF8,0xB3,0xB7,0x7A,0x18,0x44},
     {0xF8,0xB3,0xB7,0x7A,0x25,0x3C},
     {0xF8,0xB3,0xB7,0x7B,0xDB,0x78}
@@ -135,7 +136,9 @@ void MasterStateMachine::handleReceiving()
     }
 
     // timeout handling and retry
-    const uint32_t RESPONSE_TIMEOUT = 500; // ms
+    // 20 samples at 40SPS = 500ms reading time; use 2000ms to ensure the
+    // slave has finished reading and the response has arrived before retrying.
+    const uint32_t RESPONSE_TIMEOUT = 2000; // ms
     const uint8_t MAX_RETRIES = 3;
 
     if (millis() - lastBroadcastMs > RESPONSE_TIMEOUT) 

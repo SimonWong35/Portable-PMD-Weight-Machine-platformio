@@ -235,18 +235,28 @@ void SlaveStateMachine::handleLongPress()
     enterState(CALIBRATING);
 }
 
-void SlaveStateMachine::onDataReceived(const uint8_t mac[6], const espnow_packet_t& pkt) 
+void SlaveStateMachine::onDataReceived(const uint8_t mac[6], const espnow_packet_t& pkt)
 {
     // Important: Any action here (receiving a request) should also reset the idle timer.
     // Since we call enterState(READING) after this, and then enterState(IDLE) after READING,
     // the timer is naturally reset. We must ensure that simply receiving a packet
     // in IDLE doesn't cause a false state change if we are close to the timeout.
-    
-    if (pkt.type == MSG_TYPE_REQUEST) 
+
+    if (pkt.type == MSG_TYPE_REQUEST)
     {
+        // Ignore retry requests that arrive while we are already taking a reading.
+        // Without this guard, a retry from the master (fired ~500ms after the initial
+        // request, matching the sensor reading time) would cause a second reading after
+        // the first response is sent, making the slave OLED and master display show
+        // different values.
+        if (_state == READING)
+        {
+            Logger::debug("Request ignored: already in READING state.");
+            return;
+        }
+
         Logger::info("Master Request received. Preparing response...");
         memcpy(_lastRequesterMac, mac, 6);
-        
-        _requestReceived = true; 
+        _requestReceived = true;
     }
 }

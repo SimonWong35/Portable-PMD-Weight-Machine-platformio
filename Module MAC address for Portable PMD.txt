@@ -1,0 +1,4 @@
+Module MAC address for Portable PMD Weight machine
+---------------------------------------------------
+
+(1) Display module (master) = 88:57:21:2d:99:20

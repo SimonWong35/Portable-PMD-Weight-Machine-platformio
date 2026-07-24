@@ -1,3 +1,4 @@
+
 #ifndef ESPNOW_BIDIRECTIONAL_H
 #define ESPNOW_BIDIRECTIONAL_H
 
@@ -12,7 +13,7 @@
     #define ESPNOW_CHANNEL          1 
 #endif
 
-#define ESPNOW_MAX_SEND_RETRY       1
+#define ESPNOW_MAX_SEND_RETRY       2
 
 // Packet Types:
 // 0 = Request (Master -> Slave)
@@ -21,8 +22,7 @@ typedef struct __attribute__((packed))
 {
     uint8_t type;
     uint8_t slaveID;    // 0..N-1
-    uint16_t value;
-    // uint32_t value;          /// !!!!!!!!!!
+    uint16_t value;     // Sensor value or 0
 } espnow_packet_t;
 
 class ESPNowBiDirectional 
@@ -50,9 +50,9 @@ class ESPNowBiDirectional
 
         static ESPNowBiDirectional* _instance;
         
-        // ESP-NOW Callbacks
-        static void onRecv(const uint8_t* mac, const uint8_t* data, int len);
-        static void onSent(const uint8_t* mac_addr, esp_now_send_status_t status);
+        // ESP-NOW Callbacks (ESP-IDF v5.x signatures)
+        static void onRecv(const esp_now_recv_info_t* recv_info, const uint8_t* data, int len);
+        static void onSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status);
 
         // Utility
         static void printMACWithLabel(const char* label, const uint8_t mac[6]);

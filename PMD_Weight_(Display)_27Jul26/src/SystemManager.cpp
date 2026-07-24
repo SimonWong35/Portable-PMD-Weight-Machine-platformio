@@ -250,16 +250,16 @@ void SystemManager::updateMasterDisplay(uint32_t totalWeight, uint16_t values[4]
         if (d->labelPtr) 
         {
             char printMessage[200];
-            
-            // 1. Total Weight
-            sprintf(printMessage, "TOTAL WEIGHT: %u\n", d->totalWeight);
-            
-            // 2. Individual Slave Status
-            for(int i = 0; i < 4; i++) 
+
+            // 1. Total Weight (raw sum is in centi-kg, divide by 100 to get kg)
+            sprintf(printMessage, "TOTAL WEIGHT: %.2f kg\n", d->totalWeight / 100.0f);
+
+            // 2. Individual Slave Status (each value is also centi-kg)
+            for(int i = 0; i < 4; i++)
             {
-                sprintf(printMessage + strlen(printMessage), "S%d: %u (%s)\n", 
-                    i + 1, 
-                    d->responses[i] ? d->values[i] : 0, 
+                sprintf(printMessage + strlen(printMessage), "S%d: %.2f kg (%s)\n",
+                    i + 1,
+                    d->responses[i] ? d->values[i] / 100.0f : 0.0f,
                     d->responses[i] ? "OK" : "NO RX");
             }
             lv_label_set_text(d->labelPtr, printMessage);

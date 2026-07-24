@@ -39,7 +39,7 @@ bool ESPNowBiDirectional::begin()
     }
 
     uint8_t localMAC[6];
-    esp_read_mac(localMAC, ESP_MAC_WIFI_STA);
+    esp_wifi_get_mac(WIFI_IF_STA, localMAC);
     printMACWithLabel("[ESPNOW] Local MAC:", localMAC);
       
     if (esp_now_init() != ESP_OK) 
@@ -124,10 +124,11 @@ void ESPNowBiDirectional::setReceiveCallback(ReceiveCallback cb)
 // ISR Callbacks (Run in Wi-Fi Task Context)
 // -------------------------------------------------------
 
-void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int len) 
+void ESPNowBiDirectional::onRecv(const esp_now_recv_info_t* recv_info, const uint8_t* data, int len)
 {
     if (!_instance) return;
 
+    const uint8_t* mac = recv_info->src_addr;
     printMACWithLabel("[ESPNOW][RX] from:", mac);
 
     if (len != sizeof(espnow_packet_t)) 
@@ -147,17 +148,17 @@ void ESPNowBiDirectional::onRecv(const uint8_t* mac, const uint8_t* data, int le
     }
 }
 
-void ESPNowBiDirectional::onSent(const uint8_t* mac_addr, esp_now_send_status_t status) 
+void ESPNowBiDirectional::onSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status)
 {
     // Note: This callback runs in a critical/ISR context and should only log/signal events.
-    
+
     // We only log success/fail here, the main logic doesn't depend on this callback for flow control
-    if (status == ESP_NOW_SEND_SUCCESS) 
+    if (status == ESP_NOW_SEND_SUCCESS)
     {
-        // printMACWithLabel("[ESPNOW][TX] Status: SUCCESS to:", mac_addr);
-    } 
-    else 
+        // printMACWithLabel("[ESPNOW][TX] Status: SUCCESS to:", tx_info->macaddr);
+    }
+    else
     {
-        printMACWithLabel("[ESPNOW][TX] Status: FAIL to:", mac_addr);
+        printMACWithLabel("[ESPNOW][TX] Status: FAIL to:", tx_info->des_addr);
     }
 }
