@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <functional>               // Required for std::function
+#include "config.h"
 #include "ESPNowBiDirectional.h"
 #include "LVGLButtonQueue.h"        // Include the queue header
 
@@ -10,7 +11,7 @@ class MasterStateMachine
 {
     public:
         // Callback type for the main loop to push results back to the UI thread
-        using DisplayUpdateCallback = std::function<void(uint32_t totalWeight, uint16_t values[4], bool responses[4])>;
+        using DisplayUpdateCallback = std::function<void(uint32_t totalWeight, uint16_t values[NUM_SLAVES], bool responses[NUM_SLAVES])>;
         
         // Constructor now accepts the ESPNow instance and the UI update callback
         MasterStateMachine(ESPNowBiDirectional* e, DisplayUpdateCallback cb);
@@ -31,10 +32,7 @@ class MasterStateMachine
         DisplayUpdateCallback displayCallback; // Function to update LVGL UI
         State state;
 
-        // Configuration for 4 slave devices
-        static const uint8_t NUM_SLAVES = 4;
-        static const uint8_t slaveMACs[NUM_SLAVES][6];
-
+        // Slave count and MACs come from include/config.h (SLAVE_MACS / NUM_SLAVES)
         uint16_t sensorValues[NUM_SLAVES];
         bool gotResponse[NUM_SLAVES];
 

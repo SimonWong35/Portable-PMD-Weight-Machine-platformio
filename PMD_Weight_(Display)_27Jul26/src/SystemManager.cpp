@@ -21,21 +21,21 @@ LGFX_JustDisplay::LGFX_JustDisplay(void)
         auto cfg = _bus.config();
         cfg.spi_host   = VSPI_HOST;
         cfg.spi_mode   = 0;
-        cfg.freq_write = 27000000;
-        cfg.freq_read  = 16000000;
+        cfg.freq_write = TFT_SPI_FREQ_WRITE;
+        cfg.freq_read  = TFT_SPI_FREQ_READ;
         cfg.spi_3wire  = false;
         cfg.use_lock   = true;
         cfg.dma_channel = 1;
-        cfg.pin_sclk   = 14;
-        cfg.pin_mosi   = 13;
+        cfg.pin_sclk   = TFT_SCLK_PIN;
+        cfg.pin_mosi   = TFT_MOSI_PIN;
         cfg.pin_miso   = -1;
-        cfg.pin_dc     = 2;
+        cfg.pin_dc     = TFT_DC_PIN;
         _bus.config(cfg);
         _panel.setBus(&_bus);
     }
     { // Panel config
         auto cfg = _panel.config();
-        cfg.pin_cs         = 15;
+        cfg.pin_cs         = TFT_CS_PIN;
         cfg.pin_rst        = -1; // Assuming hardware handles reset, or it's not wired
         cfg.pin_busy       = -1;
         cfg.panel_width    = 240;
@@ -113,14 +113,14 @@ void SystemManager::loop()
 
 void SystemManager::initHardwareAndLVGL()
 {
-    // Backlight (Pin 27)
-    pinMode(27, OUTPUT);
-    digitalWrite(27, HIGH);
+    // Backlight
+    pinMode(TFT_BACKLIGHT_PIN, OUTPUT);
+    digitalWrite(TFT_BACKLIGHT_PIN, HIGH);
 
     // Display init: Use the global instance
     tft = &tftInstance; 
     tft->init();
-    tft->setRotation(1); 
+    tft->setRotation(DISPLAY_ROTATION);
 
     // Touch init: The member instance 'touch' is initialized in the constructor
     touch.begin();
@@ -147,7 +147,7 @@ void SystemManager::createUI()
 {
     // Create Top label 
     lv_obj_t* TopLabel = lv_label_create(lv_screen_active());
-    lv_label_set_text(TopLabel, "TP Portable PMD Weight Machine (MASTER)");
+    lv_label_set_text(TopLabel, "TP Portable PMD Weight Machine (MASTER) v1.0");
     lv_obj_set_width(TopLabel, 250);
     lv_obj_set_style_text_align(TopLabel, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(TopLabel, 40, 20);
@@ -222,17 +222,17 @@ void SystemManager::on_button_event(lv_event_t* e)
 // --- Master State Machine Callback Implementation ---
 
 // This function runs in the MasterStateMachine's task context
-void SystemManager::updateMasterDisplay(uint32_t totalWeight, uint16_t values[4], bool responses[4])
+void SystemManager::updateMasterDisplay(uint32_t totalWeight, uint16_t values[NUM_SLAVES], bool responses[NUM_SLAVES])
 {
     // Only proceed if the system manager instance is valid
     if (!instancePtr) return;
-    
+
     // Define the data structure to pass to the LVGL task
-    struct DisplayData 
+    struct DisplayData
     {
         uint32_t totalWeight;
-        uint16_t values[4];
-        bool responses[4];
+        uint16_t values[NUM_SLAVES];
+        bool responses[NUM_SLAVES];
         lv_obj_t* labelPtr; // Pass the LVGL object pointer
     };
     
@@ -255,7 +255,7 @@ void SystemManager::updateMasterDisplay(uint32_t totalWeight, uint16_t values[4]
             sprintf(printMessage, "TOTAL WEIGHT: %.2f kg\n", d->totalWeight / 100.0f);
 
             // 2. Individual Slave Status (each value is also centi-kg)
-            for(int i = 0; i < 4; i++)
+            for(int i = 0; i < NUM_SLAVES; i++)
             {
                 sprintf(printMessage + strlen(printMessage), "S%d: %.2f kg (%s)\n",
                     i + 1,

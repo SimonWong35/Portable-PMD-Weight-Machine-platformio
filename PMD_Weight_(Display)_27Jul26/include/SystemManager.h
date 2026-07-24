@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 #include <LovyanGFX.hpp>
+#include "config.h"
 #include "CST820.h"
 #include "ESPNowBiDirectional.h"
 #include "MasterStateMachine.h"
@@ -12,17 +13,7 @@
 // ====================================================================
 // External Class Definitions (Common Hardware/Display Code)
 // ====================================================================
-
-// JC2432W328 Pin Definitions
-#define I2C_SDA                 33
-#define I2C_SCL                 32
-#define TP_RST                  25
-#define TP_INT                  21
-
-#define SCREEN_WIDTH            320
-#define SCREEN_HEIGHT           240
-#define LVGL_TICK_PERIOD        5
-// DRAW_BUF_SIZE calculation needs to be available in the implementation file
+// Pin definitions and screen settings are in include/config.h
 
 // Display Setup for ST7789 on ESP32
 class LGFX_JustDisplay : public lgfx::LGFX_Device 
@@ -73,7 +64,7 @@ class SystemManager
         static void on_button_event(lv_event_t* e);
         
         // --- Master SM Callback (member function) ---
-        void updateMasterDisplay(uint32_t totalWeight, uint16_t values[4], bool responses[4]);
+        void updateMasterDisplay(uint32_t totalWeight, uint16_t values[NUM_SLAVES], bool responses[NUM_SLAVES]);
 
         // --- Helper Functions ---
         void initHardwareAndLVGL();
